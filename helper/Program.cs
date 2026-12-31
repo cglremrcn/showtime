@@ -8,6 +8,7 @@
 //   showtime.exe open <path>                              opens a file with its own program, in front
 using System;
 using System.Diagnostics;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
 
@@ -62,6 +63,8 @@ static class Program
 
     static int OpenFolder(string path)
     {
+        // A file that got another name has left its folder behind.
+        if (!File.Exists(path) && !Directory.Exists(path)) return OpenFile(Path.GetDirectoryName(path));
         IntPtr item;
         uint attributes;
         if (Native.SHParseDisplayName(path, IntPtr.Zero, out item, 0, out attributes) != 0) return 7;

@@ -6,7 +6,7 @@ import { shortHash } from './build'
 import { whereAmI } from './cards'
 import { later } from './errands'
 import { send } from './helper'
-import { baseName, extension } from './paths'
+import { baseName, extension, parentFolder } from './paths'
 import { clock, decimal, languageCode, text } from './text'
 import { mosaic, placeholder, TILE } from './tile'
 
@@ -44,10 +44,13 @@ const details = (card: Card) =>
   : fileSize(card.size)
 
 /** Opens a file with its own program, or shows it in its folder. */
-export async function openFile($: EngineInterface, path: string, inFolder = false) {
-  if (!(await $.fs.exists(path).catch(() => false))) {
+export async function openFile($: EngineInterface, path: string, inFolder = false): Promise<void> {
+  const isThere = (p: string) => $.fs.exists(p).catch(() => false)
+  if (!(await isThere(path))) {
     $.ui.toast(text().gone(baseName(path)))
-    return
+    // A file that got another name has left its folder behind, and that is what was asked for.
+    const folder = parentFolder(path)
+    return inFolder && await isThere(folder) ? openFile($, folder) : undefined
   }
   // The helper brings the new window to the front; explorer.exe started from here would open it unseen.
   const exe = await read($, helper)

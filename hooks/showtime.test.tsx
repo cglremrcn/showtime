@@ -213,6 +213,8 @@ const stage = (on: On, answer: ((command: string[]) => string[]) | null = () => 
     refuse: '',
     /** While set, the disk does not answer. */
     busy: undefined as Promise<void> | undefined,
+    /** Files that were renamed or deleted after their card was made. */
+    gone: [] as string[],
     /** Raised when the files on the disk change. */
     modified: 5,
     box: '',
@@ -234,9 +236,9 @@ const stage = (on: On, answer: ((command: string[]) => string[]) | null = () => 
   on('env.get', (_, e) => value(argument<{ name: string }>(e).name === 'TEMP' ? 'C:\\temp' : 'yes'))
   on('fs.stat', (_, e) => (/\.mp$/.test(argument<{ path: string }>(e).path) ? { deny: 'missing' } as never
     : value({ kind: argument<{ path: string }>(e).path === FOLDER ? 'dir' : 'file', size: 38_552_740 + seen.modified, mtimeMs: seen.modified, isLink: false, version: '1' })))
-  on('fs.exists', async () => {
+  on('fs.exists', async (_, e) => {
     await seen.busy
-    return value(true)
+    return value(!seen.gone.includes(argument<{ path: string }>(e).path))
   })
   on('fs.copy', () => value(undefined))
   on('fs.remove', () => value(undefined))
@@ -426,6 +428,19 @@ test('without the helper, cards still open their files and folders', async ($, o
   const exe = s.opened[0]?.[0] ?? ''
   expect(s.ran).toEqual([[exe, 'open', SHEET], [exe, 'folder', VIDEO]])
   expect(s.opened.length).toBe(1)
+  await ui.unmount()
+})
+
+test('the folder still opens after the file in it got another name', async ($, on) => {
+  const s = stage(on)
+  await begin($, s)
+  const ui = await drawn($, s, MESSAGE)
+  s.gone.push(VIDEO)
+  await press(ui, s, 'folder-0')
+  expect(s.ran.map(argv => argv.slice(1))).toEqual([['open', FOLDER]])
+  s.gone.push(FOLDER)
+  await press(ui, s, 'folder-0')
+  expect(s.ran.length).toBe(1)
   await ui.unmount()
 })
 
