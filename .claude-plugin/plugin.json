@@ -1,0 +1,25 @@
+{
+  "name": "showtime",
+  "version": "0.1.0",
+  "description": "See the files Claude hands you without leaving Windows Terminal: real thumbnails in the chat, video, sound and PDFs that open in place, before and after at a glance, and a finish time learned from your own jobs.",
+  "author": { "name": "cglremrcn", "url": "https://github.com/cglremrcn" },
+  "homepage": "https://github.com/cglremrcn/showtime",
+  "repository": "https://github.com/cglremrcn/showtime",
+  "license": "MIT",
+  "keywords": ["mod", "windows-terminal", "preview", "thumbnails", "video", "audio", "pdf", "svg", "sixel", "eta"],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "progress": {
+      "type": "boolean",
+      "title": "Finish time",
+      "description": "Show the current step and an estimated finish time on the spinner line during long jobs.",
+      "default": true
+    },
+    "versions": {
+      "type": "boolean",
+      "title": "Compare versions",
+      "description": "Keep a copy of the pictures, videos and PDFs that were shown, so that a changed file can be compared with the version before. At most 200 MB, for three days.",
+      "default": true
+    }
+  }
+}

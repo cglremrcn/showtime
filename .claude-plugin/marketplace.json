@@ -1,0 +1,14 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "showtime",
+  "owner": { "name": "cglremrcn", "url": "https://github.com/cglremrcn" },
+  "metadata": { "description": "See the files Claude hands you without leaving Windows Terminal." },
+  "plugins": [
+    {
+      "name": "showtime",
+      "source": "./",
+      "description": "Real thumbnails in the chat, video and sound that play in place, and a finish time learned from your own jobs. For Windows Terminal.",
+      "category": "productivity"
+    }
+  ]
+}
