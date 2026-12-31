@@ -7,8 +7,10 @@ import {
   cleanUp, makeCards, makeOwnCards, openSoundsAhead, pastedNumbers, retryCards, setKeepsVersions, showPasted, teachHelper,
   whereAmI,
 } from './cards'
-import { drawPictures, drawSmall, openFile } from './draw'
+import { drawPictures, drawSmall, openFile, view } from './draw'
 import type { LabeledCard } from './draw'
+import { later, runErrandsWith } from './errands'
+import type { Errand } from './errands'
 import { applyProgress, finishedJobs, forecast, newJob, overdueNote, PROGRESS_TOOL, spinnerSuffix, untoldNote } from './estimate'
 import { configureHelper, send } from './helper'
 import { attachMarks, attachPicks, detachMarks } from './marks'
@@ -51,14 +53,6 @@ let progress = true
 /** Whether the message box holds anything with a card. If not, typing is not looked at beyond one test. */
 let draftHasCards = false
 
-/** Work that goes on after the hook that asks for it. */
-type Errand =
-  | { kind: 'cards'; messages: string[] }
-  | { kind: 'own cards'; message: string }
-  | { kind: 'draft'; message: string; justPasted: boolean }
-  | { kind: 'sounds'; cards: LabeledCard[] }
-  | { kind: 'wake' | 'redraw' }
-
 async function run($: EngineInterface, errand: Errand): Promise<unknown> {
   switch (errand.kind) {
     case 'cards': return makeCards($, errand.messages)
@@ -67,10 +61,14 @@ async function run($: EngineInterface, errand: Errand): Promise<unknown> {
     case 'sounds': return openSoundsAhead($, errand.cards)
     case 'wake': return send('wake')
     case 'redraw': return redrawWhenDue($)
+    case 'view': return view($, errand)
+    case 'open': return openFile($, errand.path, errand.inFolder)
+    case 'sound': {
+      const isSent = await send(...errand.command)
+      return isSent || errand.path === '' ? undefined : openFile($, errand.path)
+    }
   }
 }
-/** Bound to the session's own `$` when it starts. A message's stops working when the message leaves the screen. */
-let later: (errand: Errand) => void = () => undefined
 
 const requested = new Set<string>()
 /** Asks for a message's missing cards once. The drawing does not wait for them. */
@@ -233,9 +231,9 @@ export const register: Register = (on, options) => {
   on('session.start', async ($, e, next) => {
     const started = await next(e)
     active = e.isInteractive && e.surface === 'terminal'
-    later = errand => {
+    runErrandsWith(errand => {
       $.clock.after(1, () => run($, errand).catch(error => $.ui.log(`showtime: no ${errand.kind}: ${String(error)}`, { to: 'debug' })))
-    }
+    })
     if (!active) return started
     windows = (await $.session.info()).platform === 'windows'
     useLanguage(await $.settings.read({ key: 'language' }).catch(() => undefined))
@@ -409,7 +407,7 @@ export const register: Register = (on, options) => {
           <Box flexDirection="row" flexWrap="wrap" columnGap={3} marginLeft={1}>
             {[...folders].slice(0, 4).map(([folder, path], i) => (
               <Box flexDirection="row" gap={1}>
-                <Button key={`folder-${i}`} label={text().openFolder} onPress={() => openFile($, path, true)} />
+                <Button key={`folder-${i}`} label={text().openFolder} onPress={() => later({ kind: 'open', path, inFolder: true })} />
                 <Text dimColor>{baseName(path.toLowerCase() === folder ? path : parentFolder(path))}</Text>
               </Box>
             ))}

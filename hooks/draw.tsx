@@ -4,6 +4,7 @@ import type { EngineInterface } from 'claude-code'
 import type { Card, SoundState } from '../types'
 import { shortHash } from './build'
 import { whereAmI } from './cards'
+import { later } from './errands'
 import { send } from './helper'
 import { baseName, extension } from './paths'
 import { clock, decimal, languageCode, text } from './text'
@@ -72,7 +73,9 @@ export const sideBySide = (items: { label: string; kind: string; ratio: number }
 }
 
 /** Opens a file over the terminal, with the others of its message an arrow key away. One Claude `offered` can be picked. */
-async function view($: EngineInterface, message: string, items: LabeledCard[], index: number, offered: boolean) {
+export async function view(
+  $: EngineInterface, { message, items, index, offered }: { message: string; items: LabeledCard[]; index: number; offered: boolean },
+) {
   const path = items[index]?.path ?? ''
   if (!(await $.fs.exists(path).catch(() => false))) return openFile($, path)
   const list = `${(await whereAmI($)).data}\\list-${shortHash(message)}.txt`
@@ -109,7 +112,7 @@ export async function drawPictures($: EngineInterface, site: Site, items: Labele
   return (
     <Box flexDirection="row" flexWrap="wrap" columnGap={1} rowGap={1}>
       {items.map((card, i) => (
-        <Button key={`picture-${i}`} label={card.label} plain onPress={() => view($, message, items, i, offered)}>
+        <Button key={`picture-${i}`} label={card.label} plain onPress={() => later({ kind: 'view', message, items, index: i, offered })}>
           <Box flexDirection="column" width={TILE.columns}>
             {terminal && (painted ? placeholder : mosaic)(card.colors, card.tile).map(row => (
               <Text wrap="truncate-end">
@@ -145,7 +148,7 @@ export async function drawSmall($: EngineInterface, site: Site, items: LabeledCa
         if (card.kind !== 'sound' || card.wave.length === 0) {
           const type = extension(card.path) || 'file'
           return (
-            <Button key={`file-${i}`} label={card.label} plain onPress={() => openFile($, card.path)}>
+            <Button key={`file-${i}`} label={card.label} plain onPress={() => later({ kind: 'open', path: card.path })}>
               <Box flexDirection="column" paddingX={1} backgroundColor={SURFACE}>
                 <Box flexDirection="row" gap={1}>
                   <Text color="#ffffff" backgroundColor={BADGES[type] ?? '#4a4a52'} bold>{` ${type.toUpperCase().slice(0, 6)} `}</Text>
@@ -159,10 +162,10 @@ export async function drawSmall($: EngineInterface, site: Site, items: LabeledCa
         const { position = 0, playing = false } = states[card.path] ?? {}
         const played = Math.round((position / Math.max(0.1, card.seconds)) * card.wave.length)
         const started = playing || position > 0
-        const orOpen = async (sent: Promise<boolean>) => { if (!(await sent)) await openFile($, card.path) }
+        const sound = (...command: string[]) => later({ kind: 'sound', command, path: card.path })
         return (
           <Box flexDirection="column" paddingX={1} backgroundColor={SURFACE}>
-            <Button key={`play-${i}`} label={card.label} plain onPress={() => orOpen(send('play', card.path))}>
+            <Button key={`play-${i}`} label={card.label} plain onPress={() => sound('play', card.path)}>
               <Text color={ACCENT} bold>{playing ? '▌▌' : '► '}</Text>
               <Text color={TEXT} bold>{` ${shorten(card.label, 26)}`}</Text>
             </Button>
@@ -172,7 +175,7 @@ export async function drawSmall($: EngineInterface, site: Site, items: LabeledCa
                   const first = b * BARS_PER_BUTTON
                   const bars = card.wave.slice(first, first + BARS_PER_BUTTON).map(h => String.fromCharCode(0x2580 + h)).join('')
                   const done = Math.max(0, Math.min(bars.length, played - first))
-                  const seek = () => orOpen(send('seek', card.path, (first / card.wave.length).toFixed(4)))
+                  const seek = () => sound('seek', card.path, (first / card.wave.length).toFixed(4))
                   return (
                     <Button key={`seek-${i}-${b}`} label={bars} plain onPress={seek}>
                       <Text color={ACCENT}>{bars.slice(0, done)}</Text>
@@ -182,7 +185,7 @@ export async function drawSmall($: EngineInterface, site: Site, items: LabeledCa
                 })}
               </Box>
               <Text color={DIM}>{started ? `${clock(position)} / ${clock(card.seconds)}` : clock(card.seconds)}</Text>
-              <Button key={`speed-${i}`} label={`${decimal(rate)}x`} plain onPress={() => send('speed')}>
+              <Button key={`speed-${i}`} label={`${decimal(rate)}x`} plain onPress={() => later({ kind: 'sound', command: ['speed'], path: '' })}>
                 <Text color={rate === 1 ? DIM : ACCENT}>{`${decimal(rate)}x`}</Text>
               </Button>
             </Box>

@@ -211,6 +211,8 @@ const stage = (on: On, answer: ((command: string[]) => string[]) | null = () => 
     stored: {} as Record<string, unknown>,
     /** A command that cannot be sent, once, though the helper is there. */
     refuse: '',
+    /** While set, the disk does not answer. */
+    busy: undefined as Promise<void> | undefined,
     /** Raised when the files on the disk change. */
     modified: 5,
     box: '',
@@ -232,7 +234,10 @@ const stage = (on: On, answer: ((command: string[]) => string[]) | null = () => 
   on('env.get', (_, e) => value(argument<{ name: string }>(e).name === 'TEMP' ? 'C:\\temp' : 'yes'))
   on('fs.stat', (_, e) => (/\.mp$/.test(argument<{ path: string }>(e).path) ? { deny: 'missing' } as never
     : value({ kind: 'file', size: 38_552_740 + seen.modified, mtimeMs: seen.modified, isLink: false, version: '1' })))
-  on('fs.exists', () => value(true))
+  on('fs.exists', async () => {
+    await seen.busy
+    return value(true)
+  })
   on('fs.copy', () => value(undefined))
   on('fs.remove', () => value(undefined))
   on('fs.list', (_, e) => {
@@ -328,6 +333,13 @@ const drawn = async ($: Engine, s: ReturnType<typeof stage>, message: object) =>
   return ui
 }
 
+/** Presses a button and lets happen what it asked for. */
+const press = async (ui: Awaited<ReturnType<typeof drawn>>, s: ReturnType<typeof stage>, key: string) => {
+  await ui.press({ key })
+  await s.time.advance(5)
+  await sleep(20)
+}
+
 test('runs nothing until a message with files is on the screen', async ($, on) => {
   const s = stage(on)
   await begin($, s)
@@ -345,11 +357,26 @@ test('runs nothing until a message with files is on the screen', async ($, on) =
   expect((await ui.find({ type: 'Text', text: /XLSX/ }))?.text).toBe(' XLSX ')
   expect(s.sent.filter(c => c[0] === 'tile').length).toBe(2)
   expect(s.sent.some(c => c[0] === 'wake')).toBe(true)
-  await ui.press({ key: 'picture-1' })
+  await press(ui, s, 'picture-1')
   const view = s.sent.find(c => c[0] === 'view') ?? []
   expect(view[2]).toBe('1')
   expect((s.disk.get(view[1] ?? '') ?? '').replace(/\t[^\t\n]+\.first\.jpg/g, '\tFRAME'))
     .toBe(`Teaser, portrait\t${VIDEO}\tFRAME\t\t\nTeaser, landscape\t${WIDE}\tFRAME\t\t`)
+  await ui.unmount()
+})
+
+test('a press is over at once, however busy the computer is', async ($, on) => {
+  const s = stage(on)
+  await begin($, s)
+  const ui = await drawn($, s, MESSAGE)
+  let goOn = () => {}
+  s.busy = new Promise<void>(resolve => { goOn = resolve })
+  // The engine gives up on a press that takes ten seconds, and the card would stay shut.
+  await Promise.race([press(ui, s, 'picture-1'), sleep(1000).then(() => { throw new Error('the press waited') })])
+  expect(s.sent.some(c => c[0] === 'view')).toBe(false)
+  goOn()
+  await sleep(30)
+  expect(s.sent.find(c => c[0] === 'view')?.[2]).toBe('1')
   await ui.unmount()
 })
 
@@ -369,7 +396,7 @@ test('a changed file counts as new and is compared with the version before', asy
   await s.time.advance(5)
   await sleep(60)
   expect(await lineUnder()).toBe('portrait 0:23 new')
-  await ui.press({ key: 'picture-0' })
+  await press(ui, s, 'picture-0')
   const list = s.disk.get(s.sent.findLast(c => c[0] === 'view')?.[1] ?? '') ?? ''
   expect(list.split('\n').map(line => line.split('\t')[3])).toEqual([copy, ''])
   await ui.unmount()
@@ -382,7 +409,7 @@ test('a PDF shows its pages, and a pick lands in the message box', async ($, on)
   expect((await ui.find({ type: 'Text', text: /pages/ }))?.text).toBe('PDF 12 pages')
   s.box = 'I like it'
   for (const _ of [1, 2]) {
-    await ui.press({ key: 'picture-0' })
+    await press(ui, s, 'picture-0')
     await sleep(40)
   }
   expect(s.box).toBe('I like it\n[Picked: Report] ')
@@ -394,8 +421,8 @@ test('without the helper, cards still open their files and folders', async ($, o
   const s = stage(on, null)
   await begin($, s)
   const ui = await drawn($, s, MESSAGE)
-  await ui.press({ key: 'file-3' })
-  await ui.press({ key: 'folder-0' })
+  await press(ui, s, 'file-3')
+  await press(ui, s, 'folder-0')
   const exe = s.opened[0]?.[0] ?? ''
   expect(s.ran).toEqual([[exe, 'open', SHEET], [exe, 'folder', VIDEO]])
   expect(s.opened.length).toBe(1)
@@ -467,7 +494,7 @@ test('a long wait that is cut short does not start a second helper', async ($, o
   await s.time.advance(70)
   await sleep(40)
   cut = false
-  await ui.press({ key: 'play-0' })
+  await press(ui, s, 'play-0')
   await s.time.advance(70_000)
   await sleep(40)
   expect([s.opened.length, s.closed]).toEqual([1, 0])
@@ -501,11 +528,11 @@ test('a sound plays in its card: pause, jump, speed', async ($, on) => {
   const ui = await drawn($, s, MESSAGE)
   const about = () => s.sent.filter(c => ['load', 'play', 'seek', 'speed'].includes(c[0] ?? ''))
   expect(about()).toEqual([['load', SOUND]])
-  await ui.press({ key: 'play-0' })
+  await press(ui, s, 'play-0')
   expect((await ui.find({ key: 'play-0' }))?.text).toMatch(/^▌▌/)
-  await ui.press({ key: 'seek-0-3' })
+  await press(ui, s, 'seek-0-3')
   expect((await ui.find({ type: 'Text', text: / \/ / }))?.text).toBe('0:07 / 0:23')
-  await ui.press({ key: 'speed-0' })
+  await press(ui, s, 'speed-0')
   expect((await ui.find({ key: 'speed-0' }))?.text).toBe('1.25x')
   expect(about().slice(1)).toEqual([['play', SOUND], ['seek', SOUND, '0.3333'], ['speed']])
   await ui.unmount()
@@ -560,7 +587,7 @@ test('shows what sits in the message box before it is sent', async ($, on) => {
   expect(await video()).toBe('teaser-portrait.mp4')
 
   await type('', SOUND)
-  await band.press({ key: 'play-0' })
+  await press(band, s, 'play-0')
   expect(s.sent.filter(c => c[0] === 'play')).toEqual([['play', SOUND]])
   await box.change({ text: '', cursor: 0, origin: { kind: 'clear' } })
   await settle()
