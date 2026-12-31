@@ -12,7 +12,7 @@ Claude finishes a video, a chart or a voice-over and hands you a path. Showtime 
 - **Point instead of describing.** Drag over the part of a video or page that looks wrong, type a note, press Enter. It lands in your message, and Claude gets the frame, the second and the spot.
 - **Side by side.** Pictures that came in one message open next to each other, yours as well. If Claude offers Poster A and Poster B, press the one you like: `[Picked: Poster B]` is in your message.
 - **Your files too.** Paste a screenshot, drag in a picture, paste a path. The preview is there before you hit Enter.
-- **"When will it be done?"** During a long job the spinner line says what Claude is doing, which step it is on and by when it should be finished:
+- **"When will it be done?"** During a long job the spinner line says what Claude is doing, which step it is on and by when it should be finished. The time comes from a small statistical model that starts from my past jobs and learns from yours:
 
   `Cutting the film · ▰▰▱▱ 3/4 · by 22:38 · up to 60k tokens`
 
@@ -52,9 +52,9 @@ That is all. There is no ffmpeg, Python or Node to install next to it.
 
 Nobody can tell how long a job will take, so Showtime does not claim to. Claude says how long it expects to need, and the mod corrects that by how such estimates turned out before, by the model, the effort and the pace of the steps.
 
-I tried it on about 2,000 of my own past jobs. Guessing the exact length was hopeless: within 25% one time in eight. Asking "by when" went better. In a blind test on 64 of those jobs, 84% were done before the time shown. The price is that the time is generous: the typical job needed a quarter of it. Your copy starts from those numbers and learns from every job you finish.
+I tried it on about 2,000 of my own past jobs. Guessing the exact length was hopeless: within 25% one time in eight. Asking "by when" went better. In a blind test on 64 of those jobs, 84% were done before the time shown. The price is that the time is generous: the typical job needed a quarter of it. Your copy starts with how much each model and effort slows a job down, taken from all 2,000, and with how far off the estimates were, taken from the 64. Then it learns from every job you finish, and yours weigh more than mine.
 
-Claude is never told to hurry. When its minutes are up, it is asked for a new estimate and to keep the scope as it is. If you would rather not have the line, turn off *Finish time* in the plugin's settings.
+Claude is never told to hurry. If a job goes on and Claude has not said how long it will take, it is asked once, after half a minute. When its minutes are up, it is asked for a new estimate and to keep the scope as it is. If you would rather not have the line, turn off *Finish time* in the plugin's settings.
 
 ## How it works
 

@@ -9,7 +9,7 @@ import {
 } from './cards'
 import { drawPictures, drawSmall, openFile } from './draw'
 import type { LabeledCard } from './draw'
-import { applyProgress, finishedJobs, forecast, newJob, overdueNote, PROGRESS_TOOL, spinnerSuffix } from './estimate'
+import { applyProgress, finishedJobs, forecast, newJob, overdueNote, PROGRESS_TOOL, spinnerSuffix, untoldNote } from './estimate'
 import { configureHelper, send } from './helper'
 import { attachMarks, attachPicks, detachMarks } from './marks'
 import { baseName, findPaths, hasPath, hidePaths, parentFolder, withoutExtension } from './paths'
@@ -159,11 +159,11 @@ export const register: Register = (on, options) => {
     if (answer.deny !== undefined) return answer
     const task = startedTask(answer.result)
     if (task !== '') await update($, job, j => (j === null ? j : { ...j, background: [...j.background, task] }))
-    const current = await read($, job)
-    const saidAt = current?.estimates.at(-1)?.at ?? 0
-    const note = current === null || saidAt === remindedFor ? null : overdueNote(current, await $.clock.now())
-    if (note === null) return answer
-    remindedFor = saidAt
+    const now = await $.clock.now(), current = await read($, job)
+    if (current === null) return answer
+    const note = untoldNote(current, now) ?? overdueNote(current, now), about = current.estimates.at(-1)?.at ?? current.startedAt
+    if (note === null || about === remindedFor) return answer
+    remindedFor = about
     return { ...answer, context: [...(answer.context ?? []), note] }
   }).catch(($, e, next) => next(e))
 

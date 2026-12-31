@@ -134,6 +134,15 @@ export const spinnerSuffix = (job: Job, past: readonly FinishedJob[], now: numbe
   return parts.join(' · ')
 }
 
+/** Of 1,829 past jobs that were still running after 30 seconds, half went on for more than 2.6 minutes. */
+const UNTOLD_AFTER = 30_000
+
+/** Said to Claude once, when a job goes on and the person still sees no time for it. */
+export const untoldNote = (job: Job, now: number): string | null =>
+  job.estimates.length > 0 || now - job.startedAt < UNTOLD_AFTER ? null
+  : 'The user cannot see yet when this job will be done. If it needs more than another minute or two, call '
+    + '`mcp__showtime__progress` with your next tool call: `work`, `step`, `total` and the `minutes` left.'
+
 /** Said to Claude once, when the minutes it gave are up. It is asked for a new estimate, never to hurry. */
 export const overdueNote = (job: Job, now: number): string | null => {
   const said = job.estimates.at(-1)

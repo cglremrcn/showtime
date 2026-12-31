@@ -4,7 +4,7 @@ import type { Engine } from 'claude-code/testing'
 
 import { earlierNames, samePicture } from './cards'
 import { sideBySide } from './draw'
-import { applyProgress, finishedJobs, forecast, newJob, overdueNote, paceFactor, spinnerSuffix } from './estimate'
+import { applyProgress, finishedJobs, forecast, newJob, overdueNote, paceFactor, spinnerSuffix, untoldNote } from './estimate'
 import { readPreview } from './helper'
 import { attachMarks, attachPicks, detachMarks, markText, pickText, readMark } from './marks'
 import { findPaths, hidePaths } from './paths'
@@ -173,6 +173,15 @@ test('holds still between steps, follows them, and says when a job runs long', (
   expect(minutes).toBeLessThan(25)
   expect(spinnerSuffix(fourth, [], T0 + 9 * MINUTE)).toMatch(/^▰▰▰▱ 4\/4 · by 22:\d\d · up to \d+k tokens$/)
   expect(spinnerSuffix(applyProgress(newJob(T0, null), { work: 'Looking' }, T0), [], T0)).toBe('')
+})
+
+test('asks for the time only when a job goes on without one', () => {
+  const job = newJob(T0, null)
+  expect(untoldNote(job, T0 + 29_000)).toBeNull()
+  expect(untoldNote(job, T0 + 30_000)).toMatch(/call `mcp__showtime__progress` with your next tool call/)
+  // Saying what it does is not enough, the minutes are missing.
+  expect(untoldNote(applyProgress(job, { work: 'Looking' }, T0), T0 + 30_000)).not.toBeNull()
+  expect(untoldNote(jobAt(T0, 10), T0 + 30_000)).toBeNull()
 })
 
 test('asks for a new estimate without hurrying, and keeps what became of the old one', () => {
@@ -595,6 +604,30 @@ test('Claude reports its progress and the spinner line shows it; `claude -p` is 
   await $.turn.start({ text: 'something else', turnId: 't4' })
   expect(await line()).toBe('Crunching')
   await ui.unmount()
+})
+
+test('a job that goes on without a time is asked for one, once', async ($, on) => {
+  const s = stage(on)
+  await begin($, s)
+  const notes = async () => (await $.tool.call({ tool: 'Bash', command: 'ls' }) as { context?: string[] }).context ?? []
+  await $.turn.start({ text: 'a long job', turnId: 't1' })
+  expect(await notes()).toEqual([])
+  await s.time.advance(31_000)
+  // Tools often run side by side; one of them carries the note.
+  const [first, second] = await Promise.all([notes(), notes()])
+  expect([...first, ...second]).toHaveLength(1)
+  expect(await notes()).toEqual([])
+
+  // The next job gets its own, unless Claude has said it already.
+  await $.turn.complete({ turnId: 't1', reason: 'answer', answer: 'Done.' } as never)
+  await $.turn.start({ text: 'another one', turnId: 't2' })
+  await s.time.advance(31_000)
+  expect(await notes()).toHaveLength(1)
+  await $.turn.complete({ turnId: 't2', reason: 'answer', answer: 'Done.' } as never)
+  await $.turn.start({ text: 'and one more', turnId: 't3' })
+  await report($, { work: 'Cutting the film', step: 1, total: 4, minutes: 12 })
+  await s.time.advance(31_000)
+  expect(await notes()).toEqual([])
 })
 
 test('learns how long a finished job took', async ($, on) => {

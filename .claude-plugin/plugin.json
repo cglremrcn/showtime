@@ -1,6 +1,6 @@
 {
   "name": "showtime",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "See the files Claude hands you without leaving Windows Terminal: real thumbnails in the chat, video, sound and PDFs that open in place, before and after at a glance, and a finish time learned from your own jobs.",
   "author": { "name": "cglremrcn", "url": "https://github.com/cglremrcn" },
   "homepage": "https://github.com/cglremrcn/showtime",
