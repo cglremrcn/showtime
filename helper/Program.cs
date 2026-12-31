@@ -62,22 +62,19 @@ static class Program
 
     static int OpenFolder(string path)
     {
-        const string Explorer = "CabinetWClass";
-        var before = Native.VisibleWindows(Explorer);
         IntPtr item;
         uint attributes;
         if (Native.SHParseDisplayName(path, IntPtr.Zero, out item, 0, out attributes) != 0) return 7;
-        int result = Native.SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0);
+        int result = 0;
+        // A busy Explorer can take its time.
+        Native.StartInFront("CabinetWClass", 12000, delegate { result = Native.SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0); });
         Native.ILFree(item);
-        Native.BringNewWindowToFront(before, Explorer, 4000);
         return result;
     }
 
     static int OpenFile(string path)
     {
-        var before = Native.VisibleWindows(null);
-        Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
-        Native.BringNewWindowToFront(before, null, 5000);
+        Native.StartInFront(null, 5000, delegate { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); });
         return 0;
     }
 }

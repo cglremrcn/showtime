@@ -407,7 +407,7 @@ export const register: Register = (on, options) => {
           <Box flexDirection="row" flexWrap="wrap" columnGap={3} marginLeft={1}>
             {[...folders].slice(0, 4).map(([folder, path], i) => (
               <Box flexDirection="row" gap={1}>
-                <Button key={`folder-${i}`} label={text().openFolder} onPress={() => later({ kind: 'open', path, inFolder: true })} />
+                <Button key={`folder-${i}`} label={text().openFolder} onPress={() => later({ kind: 'open', path, inFolder: path.toLowerCase() !== folder })} />
                 <Text dimColor>{baseName(path.toLowerCase() === folder ? path : parentFolder(path))}</Text>
               </Box>
             ))}

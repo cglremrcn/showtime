@@ -45,6 +45,9 @@ static class Native
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool BringWindowToTop(IntPtr window);
+    [DllImport("user32.dll")] static extern bool AllowSetForegroundWindow(int process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateWindowExW(uint extendedStyle, string className, string text, uint style, int x, int y, int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr parameter);
+    [DllImport("user32.dll")] static extern bool DestroyWindow(IntPtr window);
     [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr window, int command);
     [DllImport("user32.dll")] public static extern bool AttachThreadInput(uint thread, uint other, bool attach);
     [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr window, IntPtr process);
@@ -95,10 +98,14 @@ static class Native
         return windows;
     }
 
-    /// Waits for a window that was not there before and brings it to the front. When none appears, the
-    /// program reused one of its own windows and there is nothing to do.
-    public static void BringNewWindowToFront(HashSet<IntPtr> before, string className, int timeoutMs)
+    /// Runs `start` and sees to it that the window it leads to ends up in front: a new one, or one that was
+    /// there already. Explorer shows a folder that is open in the window that has it, and many programs open
+    /// a file in the window they have.
+    public static void StartInFront(string className, int timeoutMs, Action start)
     {
+        var before = VisibleWindows(className);
+        LetOthersComeForward();
+        start();
         var waited = Stopwatch.StartNew();
         while (waited.ElapsedMilliseconds < timeoutMs)
         {
@@ -112,7 +119,21 @@ static class Native
                 BringToFront(window);
                 return;
             }
+            if (className != null && ClassName(GetForegroundWindow()) == className) return;
         }
+    }
+
+    /// Only the program in front may allow others to come forward, and this one was started in the background.
+    /// So it goes in front for a moment, with a window that is never painted. The permission lasts until the
+    /// next key or click.
+    static void LetOthersComeForward()
+    {
+        IntPtr front = GetForegroundWindow();
+        IntPtr mine = CreateWindowExW(0x80080, "STATIC", null, 0x90000000, 0, 0, 1, 1, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+        BringToFront(mine);
+        AllowSetForegroundWindow(-1);
+        BringToFront(front);
+        DestroyWindow(mine);
     }
 
     /// Collects garbage and hands unused pages back to Windows.

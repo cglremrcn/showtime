@@ -233,7 +233,7 @@ const stage = (on: On, answer: ((command: string[]) => string[]) | null = () => 
   on('process.hookEnv', () => value({ CLAUDE_PLUGIN_DATA: 'C:\\data', CLAUDE_PID: '42', CLAUDE_CODE_SESSION_ID: 'id-1' }))
   on('env.get', (_, e) => value(argument<{ name: string }>(e).name === 'TEMP' ? 'C:\\temp' : 'yes'))
   on('fs.stat', (_, e) => (/\.mp$/.test(argument<{ path: string }>(e).path) ? { deny: 'missing' } as never
-    : value({ kind: 'file', size: 38_552_740 + seen.modified, mtimeMs: seen.modified, isLink: false, version: '1' })))
+    : value({ kind: argument<{ path: string }>(e).path === FOLDER ? 'dir' : 'file', size: 38_552_740 + seen.modified, mtimeMs: seen.modified, isLink: false, version: '1' })))
   on('fs.exists', async () => {
     await seen.busy
     return value(true)
@@ -426,6 +426,15 @@ test('without the helper, cards still open their files and folders', async ($, o
   const exe = s.opened[0]?.[0] ?? ''
   expect(s.ran).toEqual([[exe, 'open', SHEET], [exe, 'folder', VIDEO]])
   expect(s.opened.length).toBe(1)
+  await ui.unmount()
+})
+
+test('a folder that Claude hands over opens itself, not the one around it', async ($, on) => {
+  const s = stage(on)
+  await begin($, s)
+  const ui = await drawn($, s, { ...MESSAGE, props: { ...MESSAGE.props, text: `Everything | ${FOLDER}` } })
+  await press(ui, s, 'folder-0')
+  expect(s.ran.map(argv => argv.slice(1))).toEqual([['open', FOLDER]])
   await ui.unmount()
 })
 
