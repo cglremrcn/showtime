@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/showtime.webp" width="100%" alt="Claude Code in Windows Terminal hands over a teaser, two posters, a program and a tune, and they appear as cards with real thumbnails. The posters open side by side and one is picked, the PDF scrolls, the tune plays in the message. In the teaser one letter of a marquee stays dark; it is framed with a note, Claude fixes it, and the new version is compared with the old one.">
+  <img src="docs/showtime.webp" width="100%" alt="Claude Code in Windows Terminal hands over a teaser, two posters, a program and a tune, and they appear as cards with real thumbnails. The posters open side by side and one is picked, the PDF scrolls, the tune plays in the message. In the teaser one letter of a marquee stays dark; it is framed with a note, the line above the message box says by when Claude will have fixed it, and the new version is compared with the old one.">
 </p>
 
 # Showtime
