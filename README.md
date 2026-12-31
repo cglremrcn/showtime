@@ -73,6 +73,7 @@ Everything stays on your computer; neither the mod nor the helper makes a networ
 - The text on the terminal's screen, to find its own tiles.
 - The clipboard, at the moment you paste a picture.
 - Which picture is selected in the folder window behind the terminal, at the moment you drag one in. Claude Code does not tell a mod which file that was.
+- Which folders are open in Explorer, when you press *Open folder*, so that an open one comes to the front.
 - The files that you or Claude mention. Thumbnails are kept in the plugin's data folder for a week.
 - To compare versions, it keeps a copy of the pictures, videos and PDFs it has shown in the same folder: at most 200 MB, for three days. If you would rather not have that, turn off *Compare versions* in the plugin's settings.
 

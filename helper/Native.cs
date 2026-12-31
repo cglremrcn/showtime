@@ -55,22 +55,27 @@ static class Native
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr window, out Rect rect);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, StringBuilder name, int size);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int size);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
     [DllImport("dwmapi.dll")] public static extern int DwmGetWindowAttribute(IntPtr window, int attribute, out Rect value, int size);
 
-    // Process and shell
+    // Process
     [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr process, IntPtr minimum, IntPtr maximum);
-    [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern int SHParseDisplayName(string name, IntPtr context, out IntPtr item, uint attributes, out uint result);
-    [DllImport("shell32.dll")] public static extern int SHOpenFolderAndSelectItems(IntPtr item, uint count, IntPtr items, uint flags);
-    [DllImport("shell32.dll")] public static extern void ILFree(IntPtr item);
 
     public static string ClassName(IntPtr window)
     {
         var name = new StringBuilder(200);
         GetClassName(window, name, name.Capacity);
         return name.ToString();
+    }
+
+    public static string Title(IntPtr window)
+    {
+        var title = new StringBuilder(500);
+        GetWindowText(window, title, title.Capacity);
+        return title.ToString();
     }
 
     /// A program started in the background opens its window behind the others. Borrowing the foreground
@@ -99,8 +104,7 @@ static class Native
     }
 
     /// Runs `start` and sees to it that the window it leads to ends up in front: a new one, or one that was
-    /// there already. Explorer shows a folder that is open in the window that has it, and many programs open
-    /// a file in the window they have.
+    /// there already, as many programs open a file in the window they have.
     public static void StartInFront(string className, int timeoutMs, Action start)
     {
         var before = VisibleWindows(className);
@@ -119,7 +123,6 @@ static class Native
                 BringToFront(window);
                 return;
             }
-            if (className != null && ClassName(GetForegroundWindow()) == className) return;
         }
     }
 

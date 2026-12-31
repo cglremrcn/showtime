@@ -64,20 +64,48 @@ static class Program
     static int OpenFolder(string path)
     {
         // A file that got another name has left its folder behind.
-        if (!File.Exists(path) && !Directory.Exists(path)) return OpenFile(Path.GetDirectoryName(path));
-        IntPtr item;
-        uint attributes;
-        if (Native.SHParseDisplayName(path, IntPtr.Zero, out item, 0, out attributes) != 0) return 7;
-        int result = 0;
-        // A busy Explorer can take its time.
-        Native.StartInFront("CabinetWClass", 12000, delegate { result = Native.SHOpenFolderAndSelectItems(item, 0, IntPtr.Zero, 0); });
-        Native.ILFree(item);
-        return result;
+        return ShowFolder(Path.GetDirectoryName(path), File.Exists(path) || Directory.Exists(path) ? Path.GetFileName(path) : null);
     }
 
     static int OpenFile(string path)
     {
+        if (Directory.Exists(path)) return ShowFolder(path, null);
         Native.StartInFront(null, 5000, delegate { Process.Start(new ProcessStartInfo(path) { UseShellExecute = true }); });
         return 0;
+    }
+
+    /// Shows a folder in front, with `file` selected in it. Windows has a call for that, but with it Windows 11
+    /// 26H2 hides the window of a folder that is open already, and from then on nothing seems to happen.
+    static int ShowFolder(string folder, string file)
+    {
+        if (!Directory.Exists(folder)) return 7;
+        IntPtr window = WindowOf(folder, file);
+        string arguments = file == null ? "\"" + folder + "\"" : "/select,\"" + Path.Combine(folder, file) + "\"";
+        if (window != IntPtr.Zero) Native.BringToFront(window);
+        else Native.StartInFront("CabinetWClass", 12000, delegate { Process.Start("explorer.exe", arguments); });
+        return 0;
+    }
+
+    /// The window that shows `folder` now, after selecting `file` in it. Zero when there is none.
+    static IntPtr WindowOf(string folder, string file)
+    {
+        object windows = Service.Get(Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")), "Windows");
+        for (int i = 0; i < (int)Service.Get(windows, "Count"); i++)
+        {
+            try
+            {
+                object window = Service.Get(windows, "Item", i), view = Service.Get(window, "Document"), shown = Service.Get(view, "Folder");
+                var handle = new IntPtr(Convert.ToInt64(Service.Get(window, "HWND")));
+                // The list also has windows that are hidden, and the tabs behind the one that is shown.
+                if (!string.Equals((string)Service.Get(Service.Get(shown, "Self"), "Path"), folder, StringComparison.OrdinalIgnoreCase)
+                    || !Native.IsWindowVisible(handle) || !Native.Title(handle).Contains((string)Service.Get(window, "LocationName"))) continue;
+                object item = file == null ? null : Service.Get(shown, "ParseName", file);
+                // Select this one and no other, scroll to it and give it the focus.
+                if (item != null) Service.Get(view, "SelectItem", item, 1 + 4 + 8 + 16);
+                return handle;
+            }
+            catch (Exception) { }
+        }
+        return IntPtr.Zero;
     }
 }

@@ -336,7 +336,7 @@ class Service
         return null;
     }
 
-    static object Get(object target, string member, params object[] arguments)
+    public static object Get(object target, string member, params object[] arguments)
     {
         return target.GetType().InvokeMember(member, BindingFlags.GetProperty | BindingFlags.InvokeMethod, null, target, arguments);
     }
